@@ -563,3 +563,5 @@ body::before {
 @media (max-aspect-ratio: 3/4) { .gbs-face { height: min(46vh, 420px); max-width: 64vw; } .gbs-face.left { left: -4vw; } .gbs-face.right { right: -4vw; } }
 @media (prefers-reduced-motion: reduce) { .gbs-face, .gbs-face.pop, .gbs.ready .gbs-next { animation: none; transition: none; } }
 .gb-mode.is-sel { outline: 2px solid var(--color-primary, #6c5ce7); outline-offset: 2px; }
+
+html, body { overscroll-behavior: none; } /* 폰에서 아래로 끌면 «당겨서 새로고침»으로 판이 날아간다(B21) */
