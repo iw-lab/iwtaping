@@ -226,14 +226,15 @@ export function tierPillHTML() {
 /** paintRank 가 innerHTML 을 새로 쓴 뒤 부른다 */
 export function bindTierPill(root) {
   const b = root?.querySelector('[data-gb="tier"]'); if (!b) return;
-  pillEls.add(b); b.addEventListener('click', () => openTier()); whenSeen(b); watchHead(b);
+  b._gbHtml = tierPillHTML(); pillEls.add(b); b.addEventListener('click', () => openTier()); whenSeen(b); watchHead(b);
   if (lastGain && !lastGain.shown && b.classList.contains('gain')) setTimeout(() => { if (lastGain) lastGain.shown = true; }, 6000);
   void tierRefresh();
 }
 function paintPills() {
   for (const b of [...pillEls]) {
     if (!b.isConnected) { pillEls.delete(b); continue; }
-    const tmp = document.createElement('div'); tmp.innerHTML = tierPillHTML(); const nb = tmp.firstElementChild;
+    const html = tierPillHTML(); if (b._gbHtml === html) continue;   /* 그대로면 갈아 끼우지 않는다 — 머리줄을 또 재게 된다(1.42.1 첫 화면 렉) */
+    const tmp = document.createElement('div'); tmp.innerHTML = html; const nb = tmp.firstElementChild; nb._gbHtml = html;
     b.replaceWith(nb); pillEls.delete(b); pillEls.add(nb); nb.addEventListener('click', () => openTier()); whenSeen(nb); fitHead(nb);   // 바꿔 낀 알약을 다시 지켜본다(옛 알약 관찰은 떨어져 나간다)
   }
 }
@@ -251,10 +252,28 @@ function headWraps(h) {
   const t = h.firstElementChild; if (!t) return false; const tb = t.getBoundingClientRect().bottom;
   return [...h.children].some((c) => { const r = c.getBoundingClientRect(); return r.height > 0 && (r.top + r.bottom) / 2 > tb; });
 }
+/** 맞춘 뒤의 머리줄 크기·순위·티어가 그대로면 다시 안 맞춘다(1.42.1 · 2026-12-11 타자왕국·셈왕국 «처음 들어갈 때 렉» — 지켜보기(ResizeObserver)의 첫 알림이
+ *  방금 맞춘 머리줄을 또 맞춰 강제 배치를 최대 5번 더 했다). 글꼴이 늦게 와 높이가 바뀌면 열쇠가 달라져 다시 맞춘다 */
+const fitKey = (h, b) => `${h.clientWidth}x${h.offsetHeight}|${rankText()}|${b.dataset.tier || ''}`;
 function fitHead(b) {
   const h = b && b.isConnected && b.closest('.gb-rank-head'); if (!h) return;
+  if (b._gbFit && b._gbFit === fitKey(h, b)) return;
+  fitRun(h, b); b._gbFit = fitKey(h, b);
+}
+let fitLast = null;   /* { k, tight, fold, short } — 같은 폭·같은 글자의 머리줄을 새로 끼우면 지난 결과를 얹고 한 번만 잰다(카드가 «불러오는 중»→순위로 다시 그려질 때) */
+function fitRun(h, b) {
   const em = b.querySelector('em');
   delete h.dataset.tight; delete b.dataset.fold; if (em) em.textContent = rankText();
+  const k = `${h.clientWidth}|${h.textContent}`;
+  if (fitLast && fitLast.k === k) {
+    if (fitLast.tight) h.dataset.tight = '1'; if (fitLast.fold) b.dataset.fold = fitLast.fold; if (em && fitLast.short) em.textContent = rankShort();
+    if (!headWraps(h)) return;
+    delete h.dataset.tight; delete b.dataset.fold; if (em) em.textContent = rankText();
+  }
+  fitSteps(h, b, em);
+  fitLast = { k, tight: !!h.dataset.tight, fold: b.dataset.fold || '', short: !!em && em.textContent !== rankText() };
+}
+function fitSteps(h, b, em) {
   if (!headWraps(h)) return;
   h.dataset.tight = '1'; if (!headWraps(h) || !em) return;
   b.dataset.fold = 'stack'; if (!headWraps(h)) return;
