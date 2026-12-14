@@ -455,9 +455,10 @@ async function gateOnce(go, kind) {
   if (hubState.online === false) { go(null); return; }
   if (!hubState.school && !hubLoad().noSchool) {
     /* 🎮 학교는 판을 해 본 뒤에(1.27 · 2026-11-13 눈보라 마을 플레이 기록: 첫 화면에서 나간 방문이 1위 15/36 — 첫 «시작»에 학교 창이 먼저 떴다).
-     *  configureSchool({ schoolAfter: n }) — 학교를 안 고른 기기는 처음 n판을 학교 창 없이 연다(점수 없는 연습판 · 그날 첫 판 무료 규칙 그대로). 기본 0 = 예전대로. */
+     *  configureSchool({ schoolAfter: n }) — 학교를 안 고른 기기는 처음 n판을 학교 창 없이 연다(점수 없는 연습판 · 그날 첫 판 무료 규칙 그대로).
+     *  기본 1(1.43 · 2026-12-14 포털 실측: 킹수학 상위작은 1~2번 눌러 바로 놀고, 우리 게임 91개 중 74개가 첫 «시작»에 학교 창 — 0 을 적어야 예전대로). */
     const early = hubLoad().schoolEarly || 0;
-    if ((opt.schoolAfter || 0) > early) hubSave({ schoolEarly: early + 1 });
+    if ((opt.schoolAfter ?? 1) > early) hubSave({ schoolEarly: early + 1 });
     else { openSchool(() => gbGate(go, { kind })); return; }
   }
   // 문제 화면의 «그냥 하기»(free=true)면 이번 판만 점수 없이 바로 시작

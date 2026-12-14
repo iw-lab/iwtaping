@@ -66,10 +66,10 @@ button.gb-tier-pill[data-gb="tier"][data-fold="name"] > b > span { display: none
 /* 🏅 게임 중 티어·전국 순위(1.40) — 누름을 막지 않고(pointer-events none) 작게 · 귀퉁이는 스크립트가 빈 곳을 고른다 */
 .gb-tier-hud { position: fixed; z-index: 950; pointer-events: none; display: inline-flex; align-items: center; gap: 3px; height: 26px; padding: 0 9px 0 3px; border-radius: 999px; background: rgba(8, 12, 28, 0.74); border: 1.5px solid var(--tier); color: #fff; font: 800 12px/1 var(--gb-font, system-ui, sans-serif); white-space: nowrap; }
 .gb-tier-hud .gb-tb { width: 20px; height: 21px; } .gb-tier-hud[hidden] { display: none; }
-.gb-tier-hud[data-spot="bl"] { left: max(8px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); }
-.gb-tier-hud[data-spot="br"] { right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); }
-.gb-tier-hud[data-spot="tl"] { left: max(8px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); }
-.gb-tier-hud[data-spot="tr"] { right: max(8px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); }
+.gb-tier-hud[data-spot="bl"] { left: max(8px, env(safe-area-inset-left)); bottom: calc(max(8px, env(safe-area-inset-bottom)) + var(--gb-hud-lift, 0px)); }
+.gb-tier-hud[data-spot="br"] { right: max(8px, env(safe-area-inset-right)); bottom: calc(max(8px, env(safe-area-inset-bottom)) + var(--gb-hud-lift, 0px)); }
+.gb-tier-hud[data-spot="tl"] { left: max(8px, env(safe-area-inset-left)); top: calc(max(8px, env(safe-area-inset-top)) + var(--gb-hud-lift, 0px)); }
+.gb-tier-hud[data-spot="tr"] { right: max(8px, env(safe-area-inset-right)); top: calc(max(8px, env(safe-area-inset-top)) + var(--gb-hud-lift, 0px)); }
 .gb-tier-title { margin: 0 0 8px; font-weight: 800; color: var(--gb-gold); font-size: 15px; }
 .gb-tier-bar { height: 10px; border-radius: 6px; background: var(--gb-panel-2); overflow: hidden; margin: 4px 0 6px; } .gb-tier-bar u { display: block; height: 100%; }
 .gb-tier-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0 10px; }
@@ -303,21 +303,42 @@ function pillSeen() {
   return false;
 }
 /** 표 자리 밑에 단추·글자·그림이 있나(캔버스·빈 판은 괜찮다) */
+/* 재는 동안만 모든 요소를 누를 수 있게 — 게임 HUD 층은 흔히 pointer-events:none 이라 elementFromPoint 가 그 글자를 건너뛰고 캔버스를 돌려줬다(2026-12-14 TR-11c 영단어 사냥 «브론즈 IV»가 금화 «40»을 덮음) */
+let peSheet = null;
+function hitAll(on) {
+  if (!peSheet) { peSheet = document.createElement('style'); peSheet.textContent = 'body *:not(.gb-tier-hud):not(.gb-tier-hud *) { pointer-events: auto !important; }'; }
+  if (on) document.head.appendChild(peSheet); else peSheet.remove();
+}
 function spotBusy(el) {
   const r = el.getBoundingClientRect(); if (!r.width) return false;
-  for (const [fx, fy] of [[0.1, 0.5], [0.5, 0.5], [0.9, 0.5], [0.5, 0.1], [0.5, 0.9]]) {
-    const x = r.left + r.width * fx, y = r.top + r.height * fy; if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return true;
-    const t = document.elementFromPoint(x, y); if (!t || t === document.body || t === document.documentElement || t.tagName === 'CANVAS') continue;
-    if (t.closest(HIT)) return true;
-    for (const n of t.childNodes) if (n.nodeType === 3 && n.textContent.trim()) return true;
-  }
-  return false;
+  const P = 4;   // 4px 넓혀 귀퉁이까지 잰다 — 가운데 다섯 점만 보면 단추 모서리에 몇 px 걸친 자리를 «비었다»고 했다(2026-12-12 TR-11b)
+  hitAll(true);
+  try {
+    for (const [fx, fy] of [[0.1, 0.5], [0.5, 0.5], [0.9, 0.5], [0.5, 0.1], [0.5, 0.9], [0, 0], [1, 0], [0, 1], [1, 1]]) {
+      const x = r.left - P + (r.width + 2 * P) * fx, y = r.top - P + (r.height + 2 * P) * fy; if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return true;
+      /* 맨 위 하나만 보지 않고 그 자리 층 전부 — 판 전체를 덮는 빈 층(말풍선 층·어둠막)이 맨 위면 그 아래 글자를 못 봤다 */
+      for (const t of document.elementsFromPoint(x, y)) {
+        if (t === document.body || t === document.documentElement || t.tagName === 'CANVAS' || t === el || el.contains(t)) continue;
+        if (t.closest(HIT)) return true;
+        for (const n of t.childNodes) if (n.nodeType === 3 && n.textContent.trim()) return true;
+        /* 글자 칸(금화 «img + 40» 같은 작은 상자) — 잰 점이 글자 사이 빈틈에 떨어져도 찬 자리 · 판 전체 층(#hud inset 0)은 화면 ¼ 넘어 빼고 */
+        const q = t.getBoundingClientRect(); if (q.width * q.height < innerWidth * innerHeight * 0.25 && t.textContent.trim()) return true;
+      }
+    }
+    return false;
+  } finally { hitAll(false); }
 }
 function placeHud() {
   if (SPOTS.includes(opt.hud)) { hud.dataset.spot = opt.hud; return; }
   const cur = hud.dataset.spot; if (cur && !spotBusy(hud)) return;
+  hud.style.setProperty('--gb-hud-lift', '0px');
   for (const s of SPOTS) { hud.dataset.spot = s; if (!spotBusy(hud)) return; }
-  hud.dataset.spot = 'bl';   // 네 귀퉁이 다 차면 왼아래(누름은 안 막는다)
+  // 네 귀퉁이가 다 찼으면 아래 둘은 올리고 위 둘은 내려 판 위 빈 곳을 찾는다(2026-12-12 미로탈출 세로 폰 — 왼아래로 물러나 «빛가루» 단추를 덮었다)
+  for (let lift = 12; lift < innerHeight * 0.45; lift += 12) {
+    hud.style.setProperty('--gb-hud-lift', `${lift}px`);
+    for (const s of SPOTS) { hud.dataset.spot = s; if (!spotBusy(hud)) return; }
+  }
+  hud.style.setProperty('--gb-hud-lift', '0px'); hud.dataset.spot = 'bl';   // 그래도 없으면 왼아래(누름은 안 막는다)
 }
 function paintHud() {
   if (!hud) return;
