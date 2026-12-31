@@ -1,6 +1,6 @@
 {
   "kit": "school-hub",
-  "version": "1.43.0",
+  "version": "1.54.0",
   "id": "typingverse",
   "host": "pages",
   "client": "src/lib/gb",
